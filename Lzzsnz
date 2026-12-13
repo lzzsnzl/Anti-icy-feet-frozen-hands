@@ -1,0 +1,66 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local localPlayer = Players.LocalPlayer
+local function clearIcyFeet()
+for i = 1, 100 do
+pcall(RunService.UnbindFromRenderStep, RunService, "IcyFeet" .. i)
+end
+local character = localPlayer.Character
+local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+if humanoid and not humanoid.AutoRotate and not humanoid.Sit then
+humanoid.AutoRotate = true
+end
+end
+local function disableStatusModule(name, onApplied)
+local ok, mod = pcall(function()
+return require(
+ReplicatedStorage:WaitForChild("Modules", 10)
+:WaitForChild("Schematics", 10)
+:WaitForChild("StatusEffects", 10)
+:WaitForChild("EventExclusive", 10)
+:WaitForChild(name, 10)
+)
+end)
+if ok and type(mod) == "table" then
+mod.Applied = function(...)
+if onApplied then
+onApplied(...)
+end
+end
+mod.Removed = function() end
+end
+end
+disableStatusModule("IcyFeet", clearIcyFeet)
+disableStatusModule("FrozenHands")
+local characterConnections = {}
+local function disconnectAll()
+for _, connection in ipairs(characterConnections) do
+connection:Disconnect()
+end
+table.clear(characterConnections)
+end
+local function setupCharacter(character)
+disconnectAll()
+if not character then return end
+if character:GetAttribute("AbilityInputDelay") ~= nil then
+character:SetAttribute("AbilityInputDelay", nil)
+end
+table.insert(characterConnections, character:GetAttributeChangedSignal("AbilityInputDelay"):Connect(function()
+if character:GetAttribute("AbilityInputDelay") ~= nil then
+character:SetAttribute("AbilityInputDelay", nil)
+end
+end))
+local humanoid = character:WaitForChild("Humanoid", 10)
+if humanoid then
+table.insert(characterConnections, humanoid:GetPropertyChangedSignal("AutoRotate"):Connect(function()
+if not humanoid.AutoRotate and not humanoid.Sit then
+clearIcyFeet()
+end
+end))
+end
+end
+if localPlayer.Character then
+setupCharacter(localPlayer.Character)
+end
+localPlayer.CharacterAdded:Connect(setupCharacter)
